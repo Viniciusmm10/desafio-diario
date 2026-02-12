@@ -1,0 +1,13 @@
+
+{
+  "name": "desafio-do-dia-frontend",
+  "version": "1.0.0",
+  "description": "Frontend do app Desafio do Dia",
+  "scripts": {
+    "start": "serve .",
+    "dev": "serve ."
+  },
+  "dependencies": {
+    "serve": "^14.2.1"
+  }
+}
