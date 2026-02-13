@@ -26,7 +26,9 @@ Object.defineProperty(exports, "__esModule", { value: true });
 const express = __importStar(require("express"));
 const resultController = __importStar(require("../controllers/results.controller"));
 const validateBody_1 = require("../middlewares/validateBody");
+const auth_middleware_1 = require("../middlewares/auth.middleware");
+const rateLimit_1 = require("../middlewares/rateLimit");
 const router = express.Router();
 // POST /results/submit
-router.post('/submit', (0, validateBody_1.validateBody)(['user_id', 'challenge_id', 'score', 'medal', 'difficulty']), resultController.submit);
+router.post('/submit', auth_middleware_1.authenticate, rateLimit_1.rateLimiterSubmit, (0, validateBody_1.validateBody)(['user_id', 'challenge_id', 'score', 'medal', 'difficulty']), resultController.submit);
 exports.default = router;

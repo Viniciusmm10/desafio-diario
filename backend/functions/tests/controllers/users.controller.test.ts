@@ -29,11 +29,14 @@ describe("users.controller", () => {
       last_login: new Date() as any
     });
 
-    const req: any = { body: { user_id: "qa-test-user" } };
+    const req: any = { body: { user_id: "qa-test-user" }, user: { uid: "qa-test-user" } };
     const res = createRes();
 
     await register(req, res);
 
+    expect(mockedUserService.getOrCreateUser).toHaveBeenCalledWith(
+      expect.objectContaining({ user_id: "qa-test-user" })
+    );
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({ user_id: "qa-test-user" })
     );
@@ -53,7 +56,7 @@ describe("users.controller", () => {
 
     mockedUserService.getOrCreateUser.mockResolvedValue(user);
 
-    const req: any = { body: { user_id: "qa-test-user" } };
+    const req: any = { body: { user_id: "qa-test-user" }, user: { uid: "qa-test-user" } };
     const res = createRes();
 
     await register(req, res);
@@ -62,13 +65,24 @@ describe("users.controller", () => {
     expect(res.json).toHaveBeenCalledWith(user);
   });
 
-  it("user_id ausente retorna 400", async () => {
-    const req: any = { body: {} };
+  it("user_id inválido retorna 400", async () => {
+    const req: any = { body: { user_id: "short" }, user: { uid: "short" } };
     const res = createRes();
 
     await register(req, res);
 
     expect(res.status).toHaveBeenCalledWith(400);
     expect(res.json).toHaveBeenCalledWith({ error: "Invalid user_id" });
+  });
+
+  it("user_id diferente do token retorna 400", async () => {
+    const req: any = { body: { user_id: "fake-user" }, user: { uid: "real-user" } };
+    const res = createRes();
+
+    await register(req, res);
+
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.json).toHaveBeenCalledWith({ error: "user_id mismatch" });
+    expect(mockedUserService.getOrCreateUser).not.toHaveBeenCalled();
   });
 });

@@ -1,5 +1,6 @@
 
 import { api } from './apiClient';
+import { ensureGoogleAuth } from '../config/firebase';
 
 export interface RankingItemBackend {
   rank: number;
@@ -25,6 +26,10 @@ export const rankingService = {
 
   getFriends: async (friendIds: string[]): Promise<RankingResponse> => {
     const friendsParam = friendIds.join(',');
+    const authUser = await ensureGoogleAuth();
+    if (!authUser) {
+      throw new Error('AUTH_REQUIRED');
+    }
     return api.get<RankingResponse>(`/ranking?type=friends&friends=${friendsParam}`);
   }
 };

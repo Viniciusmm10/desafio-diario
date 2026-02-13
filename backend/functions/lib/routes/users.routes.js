@@ -26,9 +26,11 @@ Object.defineProperty(exports, "__esModule", { value: true });
 const express = __importStar(require("express"));
 const userController = __importStar(require("../controllers/users.controller"));
 const validateBody_1 = require("../middlewares/validateBody");
+const auth_middleware_1 = require("../middlewares/auth.middleware");
+const rateLimit_1 = require("../middlewares/rateLimit");
 const router = express.Router();
 // POST /users/register
-router.post('/register', (0, validateBody_1.validateBody)(['user_id']), userController.register);
+router.post('/register', auth_middleware_1.authenticate, rateLimit_1.rateLimiterRegister, (0, validateBody_1.validateBody)(['user_id']), userController.register);
 // GET /users/:user_id
 router.get('/:user_id', userController.getProfile);
 exports.default = router;

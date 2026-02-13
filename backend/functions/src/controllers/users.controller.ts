@@ -4,9 +4,19 @@ import * as userService from '../services/users.service';
 
 export const register = async (req: any, res: any) => {
   try {
-    const { user_id, display_name, country } = req.body;
+    const { user_id: bodyUserId, display_name, country } = req.body;
+    const user_id = req.user?.uid;
     
-    // Simples validação de UUID (poderia usar lib externa)
+    if (!user_id) {
+      res.status(401).json({ error: 'Unauthorized' });
+      return;
+    }
+
+    if (bodyUserId && bodyUserId !== user_id) {
+      res.status(400).json({ error: 'user_id mismatch' });
+      return;
+    }
+
     if (!user_id || user_id.length < 10) {
       res.status(400).json({ error: 'Invalid user_id' });
       return;

@@ -25,8 +25,15 @@ var __importStar = (this && this.__importStar) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 const express = __importStar(require("express"));
 const rankingController = __importStar(require("../controllers/ranking.controller"));
+const auth_middleware_1 = require("../middlewares/auth.middleware");
 const router = express.Router();
+const requireAuthForFriends = (req, res, next) => {
+    if (req.query.type === 'friends') {
+        return (0, auth_middleware_1.authenticate)(req, res, next);
+    }
+    return next();
+};
 // GET /ranking
 // Params: ?type=global|local|friends&period=daily|all_time&user_id=...&country_code=BR&friends=id1,id2
-router.get('/', rankingController.getRanking);
+router.get('/', requireAuthForFriends, rankingController.getRanking);
 exports.default = router;

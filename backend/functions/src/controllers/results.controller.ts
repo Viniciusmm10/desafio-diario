@@ -5,11 +5,21 @@ import { Medal } from '../models/result.model';
 
 export const submit = async (req: any, res: any) => {
   try {
-    const { user_id, challenge_id, score, medal, difficulty } = req.body;
+    const { challenge_id, score, medal, difficulty } = req.body;
+    const user_id = req.user?.uid;
+
+    if (!user_id) {
+      res.status(401).json({ error: "Unauthorized" });
+      return;
+    }
 
     const numericScore = Number(score);
-    if (!Number.isFinite(numericScore) || numericScore < 0) {
-      res.status(400).json({ error: "Invalid score value" });
+    if (!Number.isInteger(numericScore)) {
+      res.status(400).json({ error: "Score must be an integer" });
+      return;
+    }
+    if (numericScore < 0 || numericScore > 10000) {
+      res.status(400).json({ error: "Score out of allowed range" });
       return;
     }
 

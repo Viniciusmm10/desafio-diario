@@ -23,6 +23,7 @@ describe("results.controller", () => {
     } as any);
 
     const req: any = {
+      user: { uid: "qa-test-user" },
       body: {
         user_id: "qa-test-user",
         challenge_id: "challenge-1",
@@ -43,6 +44,7 @@ describe("results.controller", () => {
 
   it("score inválido retorna 400", async () => {
     const req: any = {
+      user: { uid: "qa-test-user" },
       body: {
         user_id: "qa-test-user",
         challenge_id: "challenge-1",
@@ -56,12 +58,13 @@ describe("results.controller", () => {
     await submit(req, res);
 
     expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith({ error: "Invalid score value" });
+    expect(res.json).toHaveBeenCalledWith({ error: "Score must be an integer" });
     expect(mockedResultService.submitDailyResult).not.toHaveBeenCalled();
   });
 
   it("score negativo retorna 400", async () => {
     const req: any = {
+      user: { uid: "qa-test-user" },
       body: {
         user_id: "qa-test-user",
         challenge_id: "challenge-1",
@@ -75,11 +78,50 @@ describe("results.controller", () => {
     await submit(req, res);
 
     expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith({ error: "Invalid score value" });
+    expect(res.json).toHaveBeenCalledWith({ error: "Score out of allowed range" });
+  });
+
+  it("score decimal retorna 400", async () => {
+    const req: any = {
+      user: { uid: "qa-test-user" },
+      body: {
+        user_id: "qa-test-user",
+        challenge_id: "challenge-1",
+        score: 10.5,
+        medal: "gold",
+        difficulty: "easy"
+      }
+    };
+    const res = createRes();
+
+    await submit(req, res);
+
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.json).toHaveBeenCalledWith({ error: "Score must be an integer" });
+  });
+
+  it("score acima do limite retorna 400", async () => {
+    const req: any = {
+      user: { uid: "qa-test-user" },
+      body: {
+        user_id: "qa-test-user",
+        challenge_id: "challenge-1",
+        score: 10001,
+        medal: "gold",
+        difficulty: "easy"
+      }
+    };
+    const res = createRes();
+
+    await submit(req, res);
+
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.json).toHaveBeenCalledWith({ error: "Score out of allowed range" });
   });
 
   it("medal inválida retorna 400", async () => {
     const req: any = {
+      user: { uid: "qa-test-user" },
       body: {
         user_id: "qa-test-user",
         challenge_id: "challenge-1",
@@ -98,6 +140,7 @@ describe("results.controller", () => {
 
   it("difficulty inválida retorna 400", async () => {
     const req: any = {
+      user: { uid: "qa-test-user" },
       body: {
         user_id: "qa-test-user",
         challenge_id: "challenge-1",

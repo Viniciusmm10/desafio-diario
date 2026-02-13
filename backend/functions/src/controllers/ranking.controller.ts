@@ -5,7 +5,7 @@ import * as rankingService from '../services/ranking.service';
 export const getRanking = async (req: any, res: any) => {
   try {
     const { type, period } = req.query; // type: 'global' | 'local' | 'friends'
-    const { user_id, country_code } = req.query; // Para personalização
+    const { country_code } = req.query; // Para personalização
 
     let data;
 
@@ -16,8 +16,8 @@ export const getRanking = async (req: any, res: any) => {
       const friendsString = req.query.friends as string;
       const friendIds = friendsString ? friendsString.split(',') : [];
       
-      // Adiciona o próprio user à lista
-      if (user_id) friendIds.push(user_id as string);
+      const currentUserId = req.user?.uid;
+      if (currentUserId) friendIds.push(currentUserId);
       
       data = await rankingService.getFriendsRanking(friendIds);
     

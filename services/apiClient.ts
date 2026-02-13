@@ -1,5 +1,6 @@
 
 import { getApiBaseUrl } from '../utils/environment';
+import { auth } from '../config/firebase';
 
 class ApiClient {
   private baseUrl: string;
@@ -11,8 +12,18 @@ class ApiClient {
   async request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
     const url = `${this.baseUrl}${endpoint}`;
     
+    let token: string | null = null;
+    if (auth.currentUser) {
+      try {
+        token = await auth.currentUser.getIdToken();
+      } catch {
+        token = null;
+      }
+    }
+
     const headers = {
       'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...options.headers,
     };
 

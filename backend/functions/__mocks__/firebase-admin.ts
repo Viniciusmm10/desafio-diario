@@ -157,14 +157,22 @@ const setMockData = (data: Record<string, Record<string, DocData>>) => {
   });
 };
 
+let verifyIdToken = async (token: string) => ({ uid: token });
+const auth = () => ({ verifyIdToken });
+const setAuthMock = (fn: any) => {
+  verifyIdToken = fn;
+};
+
 const admin = {
   apps,
   initializeApp,
-  firestore
+  firestore,
+  auth
 };
 
 (admin as any).__resetMock = resetMock;
 (admin as any).__setMockData = setMockData;
+(admin as any).__setAuthMock = setAuthMock;
 
 export default admin;
 export { apps, initializeApp, firestore };
@@ -175,3 +183,4 @@ moduleAny.exports.default = admin;
 moduleAny.exports.apps = apps;
 moduleAny.exports.initializeApp = initializeApp;
 moduleAny.exports.firestore = firestore;
+moduleAny.exports.auth = auth;

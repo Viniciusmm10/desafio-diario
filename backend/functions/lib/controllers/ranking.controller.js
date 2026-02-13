@@ -28,7 +28,7 @@ const rankingService = __importStar(require("../services/ranking.service"));
 const getRanking = async (req, res) => {
     try {
         const { type, period } = req.query; // type: 'global' | 'local' | 'friends'
-        const { user_id, country_code } = req.query; // Para personalização
+        const { country_code } = req.query; // Para personalização
         let data;
         // Lógica simples de roteamento de serviço
         if (type === 'friends') {
@@ -36,9 +36,9 @@ const getRanking = async (req, res) => {
             // Workaround: Passar lista comma-separated string
             const friendsString = req.query.friends;
             const friendIds = friendsString ? friendsString.split(',') : [];
-            // Adiciona o próprio user à lista
-            if (user_id)
-                friendIds.push(user_id);
+            const currentUserId = req.user?.uid;
+            if (currentUserId)
+                friendIds.push(currentUserId);
             data = await rankingService.getFriendsRanking(friendIds);
         }
         else if (period === 'daily') {

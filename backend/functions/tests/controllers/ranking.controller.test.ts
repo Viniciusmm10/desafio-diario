@@ -57,7 +57,10 @@ describe("ranking.controller", () => {
       userPosition: null
     } as any);
 
-    const req: any = { query: { type: "friends", friends: "a,b", user_id: "me" } };
+    const req: any = {
+      query: { type: "friends", friends: "a,b", user_id: "ignored" },
+      user: { uid: "me" }
+    };
     const res = createRes();
 
     await getRanking(req, res);

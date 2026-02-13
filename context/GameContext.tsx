@@ -1,9 +1,9 @@
-
 import React, { createContext, useContext, useEffect, useState, useRef } from 'react';
 import { UserState, GameResult, DailyChallenge, DifficultyParams } from '../types';
 import { getTodayDateKey, getDailyChallenge, challenges, getDifficultyParams, calculatePercentile } from '../utils/gameLogic';
 import { usersService } from '../services/users.service';
 import { resultsService } from '../services/results.service';
+import { useAuth } from './AuthContext';
 
 interface GameContextType {
   userState: UserState;
@@ -28,12 +28,12 @@ const defaultState: UserState = {
 const GameContext = createContext<GameContextType | null>(null);
 
 export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user: authUser, loading: authLoading } = useAuth();
   const [userState, setUserState] = useState<UserState>(defaultState);
   const [userId, setUserId] = useState<string>('');
   const [todayResult, setTodayResult] = useState<GameResult | null>(null);
   const [overrideChallengeId, setOverrideChallengeId] = useState<string | null>(null);
   
-  // Ref para evitar chamadas duplas de registro em StrictMode
   const isRegistering = useRef(false);
 
   const defaultDaily = getDailyChallenge();
@@ -46,6 +46,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // 1. Inicialização: Carregar User ID e Registrar
   useEffect(() => {
+    if (authLoading) return;
+
     const initUser = async () => {
       let storedId = localStorage.getItem('desafio_user_id');
       const savedState = localStorage.getItem('desafio_dia_state');
@@ -64,33 +66,31 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       }
 
-      // Gerar UUID se não existir
-      if (!storedId) {
-        storedId = crypto.randomUUID();
-        localStorage.setItem('desafio_user_id', storedId);
-      }
-      setUserId(storedId);
+      // Sync with Auth User
+      if (authUser?.uid) {
+        if (storedId !== authUser.uid) {
+          storedId = authUser.uid;
+          localStorage.setItem('desafio_user_id', storedId);
+        }
+        setUserId(storedId);
 
-      // Registrar no backend (Fire & Forget, mas logando erro)
-      if (!isRegistering.current) {
-        isRegistering.current = true;
-        try {
-           // Em produção real, poderíamos verificar uma flag 'is_registered' no localStorage antes de chamar
-           // mas a rota é idempotente (getOrCreate).
-           await usersService.register(storedId);
-           console.log("User synced with backend");
-        } catch (error) {
-           console.error("Backend registration failed (offline?):", error);
+        if (!isRegistering.current) {
+          isRegistering.current = true;
+          try {
+             await usersService.register(storedId);
+             console.log("User synced with backend");
+          } catch (error) {
+             console.error("Backend registration failed (offline?):", error);
+          }
         }
       }
     };
 
     initUser();
-  }, []);
+  }, [authUser, authLoading]);
 
   // Save to local storage whenever state changes
   useEffect(() => {
-    console.log("Chamando registro...");
     localStorage.setItem('desafio_dia_state', JSON.stringify(userState));
   }, [userState]);
 
@@ -110,8 +110,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const getEffectiveStreak = () => {
-      // Simplificado para usar o streak atual, já que a lógica de "recuperação" complexa
-      // pode conflitar com o backend que é a fonte da verdade final.
       return userState.streak;
   };
 
@@ -121,7 +119,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const saveResult = async (partialResult: Omit<GameResult, 'percentile' | 'completedAt'>) => {
     const completedAt = new Date().toISOString();
     
-    // Cálculo local provisório do percentil (fallback)
     const localPercentile = calculatePercentile(partialResult.score, dailyChallenge.id);
 
     const fullResult: GameResult = {
@@ -130,10 +127,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       completedAt
     };
 
-    // Atualização Otimista da UI
     setTodayResult(fullResult);
     
-    // Atualiza estado local
     setUserState(prev => {
       const isFirstPlayToday = prev.lastPlayedDate !== todayKey;
       let newStreak = prev.streak;
@@ -163,10 +158,14 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return newState;
     });
 
-    // Envio Assíncrono para o Backend
     try {
+      if (!authUser?.uid) {
+          console.error("Auth required before submit");
+          return;
+      }
+
       await resultsService.submit({
-        user_id: userId,
+        user_id: authUser.uid,
         challenge_id: dailyChallenge.id,
         score: partialResult.score,
         medal: partialResult.medal,
@@ -177,12 +176,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       console.error("Failed to submit result:", error);
       
       if (error.status === 409) {
-        // Já enviado hoje
         alert("Atenção: Você já tinha um resultado salvo para hoje no servidor.");
       } else {
-        // Erro genérico / Offline
-        // Em um app real, salvaríamos numa fila de 'pending_sync'.
-        // Aqui, apenas notificamos.
         console.warn("Resultado salvo localmente, mas falhou ao enviar para o servidor.");
       }
     }

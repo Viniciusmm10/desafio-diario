@@ -1,4 +1,12 @@
+jest.mock("firebase-admin", () => require("../../__mocks__/firebase-admin"));
+jest.mock("../../src/middlewares/rateLimit", () => ({
+  rateLimiter: (req: any, res: any, next: any) => next(),
+  rateLimiterSubmit: (req: any, res: any, next: any) => next(),
+  rateLimiterRegister: (req: any, res: any, next: any) => next()
+}));
+
 import request from "supertest";
+import admin from "firebase-admin";
 import app from "../../src/app";
 import * as userService from "../../src/services/users.service";
 import * as resultService from "../../src/services/results.service";
@@ -11,12 +19,14 @@ jest.mock("../../src/services/ranking.service");
 const mockedUserService = userService as jest.Mocked<typeof userService>;
 const mockedResultService = resultService as jest.Mocked<typeof resultService>;
 const mockedRankingService = rankingService as jest.Mocked<typeof rankingService>;
+const mockAdmin = admin as any;
 
 describe("integration api", () => {
   beforeEach(() => {
     mockedUserService.getOrCreateUser.mockReset();
     mockedResultService.submitDailyResult.mockReset();
     mockedRankingService.getDailyRanking.mockReset();
+    mockAdmin.__setAuthMock(async (token: string) => ({ uid: token }));
   });
 
   it("POST /users/register retorna 200", async () => {
@@ -33,6 +43,7 @@ describe("integration api", () => {
 
     const response = await request(app)
       .post("/users/register")
+      .set("Authorization", "Bearer qa-test-user")
       .send({ user_id: "qa-test-user" });
 
     expect(response.status).toBe(200);
@@ -42,6 +53,7 @@ describe("integration api", () => {
   it("POST /users/register retorna 400 para user_id ausente", async () => {
     const response = await request(app)
       .post("/users/register")
+      .set("Authorization", "Bearer qa-test-user")
       .send({});
 
     expect(response.status).toBe(400);
@@ -54,6 +66,7 @@ describe("integration api", () => {
 
     const response = await request(app)
       .post("/results/submit")
+      .set("Authorization", "Bearer qa-test-user")
       .send({
         user_id: "qa-test-user",
         challenge_id: "challenge-1",
@@ -66,9 +79,40 @@ describe("integration api", () => {
     expect(response.body.result_id).toBe("2025-01-01_qa-test-user");
   });
 
+  it("POST /users/register retorna 401 sem token", async () => {
+    const response = await request(app)
+      .post("/users/register")
+      .send({ user_id: "qa-test-user" });
+
+    expect(response.status).toBe(401);
+  });
+
+  it("POST /users/register retorna 401 com token inválido", async () => {
+    mockAdmin.__setAuthMock(async () => {
+      throw new Error("invalid");
+    });
+
+    const response = await request(app)
+      .post("/users/register")
+      .set("Authorization", "Bearer invalid-token")
+      .send({ user_id: "qa-test-user" });
+
+    expect(response.status).toBe(401);
+  });
+
+  it("POST /users/register retorna 400 com user_id diferente do token", async () => {
+    const response = await request(app)
+      .post("/users/register")
+      .set("Authorization", "Bearer real-user")
+      .send({ user_id: "fake-user" });
+
+    expect(response.status).toBe(400);
+  });
+
   it("POST /results/submit retorna 400 para score inválido", async () => {
     const response = await request(app)
       .post("/results/submit")
+      .set("Authorization", "Bearer qa-test-user")
       .send({
         user_id: "qa-test-user",
         challenge_id: "challenge-1",
@@ -83,6 +127,7 @@ describe("integration api", () => {
   it("POST /results/submit retorna 400 para JSON inválido", async () => {
     const response = await request(app)
       .post("/results/submit")
+      .set("Authorization", "Bearer qa-test-user")
       .set("Content-Type", "application/json")
       .send("invalid-json");
 

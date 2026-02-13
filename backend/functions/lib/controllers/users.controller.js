@@ -27,8 +27,16 @@ exports.getProfile = exports.register = void 0;
 const userService = __importStar(require("../services/users.service"));
 const register = async (req, res) => {
     try {
-        const { user_id, display_name, country } = req.body;
-        // Simples validação de UUID (poderia usar lib externa)
+        const { user_id: bodyUserId, display_name, country } = req.body;
+        const user_id = req.user?.uid;
+        if (!user_id) {
+            res.status(401).json({ error: 'Unauthorized' });
+            return;
+        }
+        if (bodyUserId && bodyUserId !== user_id) {
+            res.status(400).json({ error: 'user_id mismatch' });
+            return;
+        }
         if (!user_id || user_id.length < 10) {
             res.status(400).json({ error: 'Invalid user_id' });
             return;
